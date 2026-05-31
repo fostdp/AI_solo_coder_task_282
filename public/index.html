@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>曼德勃罗集分形探索</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 320px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            overflow-y: auto;
+            backdrop-filter: blur(10px);
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            text-align: center;
+            background: linear-gradient(90deg, #ff6b6b, #4ecdc4, #45b7d1, #96ceb4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .control-group h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #4ecdc4;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: #ccc;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin-bottom: 8px;
+            cursor: pointer;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        select {
+            width: 100%;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        select option {
+            background: #1a1a2e;
+            color: #fff;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4ecdc4, #45b7d1);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(78, 205, 196, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: #fff;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255, 107, 107, 0.4);
+        }
+
+        .info-display {
+            font-size: 11px;
+            color: #aaa;
+            line-height: 1.8;
+        }
+
+        .info-display span {
+            color: #4ecdc4;
+            font-weight: 600;
+        }
+
+        .canvas-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        canvas {
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            cursor: grab;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        .status-bar {
+            margin-top: 10px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+        }
+
+        .zoom-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .zoom-btn:hover {
+            background: rgba(78, 205, 196);
+            transform: scale(1.1);
+        }
+
+        .instructions {
+            font-size: 11px;
+            color: #888;
+            line-height: 1.6;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 18px;
+            color: #4ecdc4;
+            display: none;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(78, 205, 196, 0.3);
+            border-top: 3px solid #4ecdc4;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            background: linear-gradient(135deg, #4ecdc4, #45b7d1);
+            color: #fff;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .toast.error {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-row input {
+            flex: 1;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ecdc4, #45b7d1);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .collapsible-header {
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .collapsible-header::after {
+            content: '▼';
+            font-size: 10px;
+            transition: transform 0.3s ease;
+        }
+
+        .collapsible-header.collapsed::after {
+            transform: rotate(-90deg);
+        }
+
+        .collapsible-content {
+            max-height: 500px;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .collapsible-content.collapsed {
+            max-height: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h1>🔮 分形探索器</h1>
+
+            <div class="control-group">
+                <div class="collapsible-header" onclick="toggleSection('fractal-type')">
+                    <h3>🌀 分形类型</h3>
+                </div>
+                <div class="collapsible-content" id="fractal-type">
+                    <label for="fractalType">分形类型</label>
+                    <select id="fractalType">
+                        <option value="mandelbrot">曼德勃罗集</option>
+                        <option value="julia">Julia集</option>
+                    </select>
+                    
+                    <div id="juliaParams" style="display: none; margin-top: 10px;">
+                        <label>Julia参数 C</label>
+                        <div class="input-row">
+                            <input type="number" id="juliaCx" step="0.001" value="-0.7" placeholder="Re(C)">
+                            <input type="number" id="juliaCy" step="0.001" value="0.27015" placeholder="Im(C)">
+                        </div>
+                        <button class="btn btn-secondary" style="margin-top: 10px; padding: 8px;" onclick="captureJuliaFromMandelbrot()">📍 从画布取点</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="collapsible-header" onclick="toggleSection('render-params')">
+                    <h3>⚙️ 渲染参数</h3>
+                </div>
+                <div class="collapsible-content" id="render-params">
+                    <label for="iterations">迭代次数: <span id="iterationsValue">100</span></label>
+                    <input type="range" id="iterations" min="10" max="2000" value="100">
+                    
+                    <label for="coloringAlgorithm">着色算法</label>
+                    <select id="coloringAlgorithm">
+                        <option value="smooth">平滑着色</option>
+                        <option value="histogram">直方图均衡</option>
+                        <option value="basic">基础着色</option>
+                    </select>
+                    
+                    <label for="colorScheme">颜色方案</label>
+                    <select id="colorScheme">
+                        <option value="rainbow">彩虹</option>
+                        <option value="fire">火焰</option>
+                        <option value="ocean">海洋</option>
+                        <option value="grayscale">灰度</option>
+                        <option value="neon">霓虹</option>
+                        <option value="ultra">超炫彩</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="collapsible-header" onclick="toggleSection('animation')">
+                    <h3>🎬 参数动画</h3>
+                </div>
+                <div class="collapsible-content collapsed" id="animation">
+                    <label for="animationType">动画类型</label>
+                    <select id="animationType">
+                        <option value="zoom">连续放大</option>
+                        <option value="julia">Julia参数变化</option>
+                        <option value="color">颜色循环</option>
+                    </select>
+                    
+                    <label for="animationFrames">帧数: <span id="framesValue">60</span></label>
+                    <input type="range" id="animationFrames" min="10" max="300" value="60">
+                    
+                    <label for="animationSpeed">动画速度</label>
+                    <input type="range" id="animationSpeed" min="1" max="10" value="3">
+                    
+                    <div style="display: flex; gap: 10px; margin-top: 10px;">
+                        <button class="btn btn-primary" onclick="startAnimation()" style="flex: 1; padding: 10px;">▶️ 开始</button>
+                        <button class="btn btn-secondary" onclick="stopAnimation()" style="flex: 1; padding: 10px;">⏹️ 停止</button>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="animationProgress"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="collapsible-header" onclick="toggleSection('export')">
+                    <h3>📤 导出设置</h3>
+                </div>
+                <div class="collapsible-content collapsed" id="export">
+                    <label for="exportWidth">宽度 (像素)</label>
+                    <input type="number" id="exportWidth" value="3840" min="800" max="16000">
+                    
+                    <label for="exportHeight">高度 (像素)</label>
+                    <input type="number" id="exportHeight" value="2160" min="600" max="12000">
+                    
+                    <button class="btn btn-primary" onclick="exportHighRes()">🖼️ 导出高清图</button>
+                    <button class="btn btn-secondary" onclick="generateVideo()">🎥 生成视频帧</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>📍 坐标信息</h3>
+                <div class="info-display">
+                    <div>缩放级别: <span id="zoomLevel">1.00</span>x</div>
+                    <div>中心 X: <span id="centerX">-0.5000000</span></div>
+                    <div>中心 Y: <span id="centerY">0.0000000</span></div>
+                    <div id="juliaInfo" style="display: none;">C = <span id="juliaC">-0.7 + 0.27015i</span></div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>💾 操作</h3>
+                <button class="btn btn-primary" onclick="saveScreenshot()">📸 保存截图</button>
+                <button class="btn btn-secondary" onclick="resetView()">🔄 重置视图</button>
+            </div>
+
+            <div class="instructions">
+                <strong>操作说明：</strong><br>
+                • 鼠标拖拽: 平移视图<br>
+                • 鼠标滚轮: 缩放视图<br>
+                • 点击画布: 放大指定位置<br>
+                • Julia模式: Shift+点击设置C参数
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="canvas-container">
+                <canvas id="mandelbrotCanvas"></canvas>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    渲染中...
+                </div>
+            </div>
+            <div class="status-bar">
+                <div class="zoom-controls">
+                    <button class="zoom-btn" onclick="zoomIn()">+</button>
+                    <button class="zoom-btn" onclick="zoomOut()">−</button>
+                </div>
+                <span id="statusText">就绪 - 拖动探索，滚轮缩放</span>
+                <span id="renderTime"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
